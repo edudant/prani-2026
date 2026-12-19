@@ -1,0 +1,34 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Vánoce</title>
+<style>body{background:#103c32;color:#fff7e2;text-align:center;margin:32vh auto;font:20px Georgia}b{color:#eac484;font-size:45px}</style>
+<b>✧</b><h1>Veselé Vánoce</h1><p id="status">Naskenuj QR kód z přání.</p>
+<script>
+(async()=>{
+const id="vanoce26-key",k=location.hash.match(/^#k=(.+)$/)?.[1]||localStorage.getItem(id)
+if(!k)return
+const msg=document.getElementById('status')
+msg.textContent='Rozbaluji dárek…'
+try{
+const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+const key=await crypto.subtle.importKey('raw',bytes(k),'AES-GCM',false,['decrypt'])
+const a=new Uint8Array(await (await fetch('gift.bin')).arrayBuffer())
+const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12))
+const data=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+localStorage.setItem(id,k)
+if(location.hash.startsWith('#k=')) history.replaceState(null,'',location.pathname)
+const urls=window.files26={}
+const make=(n,x,type)=>urls[n]=URL.createObjectURL(new Blob([x],{type}))
+for(const [n,[type,v]] of Object.entries(data))if(type!=='text/html'&&type!=='text/css')make(n,bytes(v),type)
+const read=n=>new TextDecoder().decode(bytes(data[n][1]))
+const sub=s=>s.replace(/(?:\.\.\/)?img\/[\w.-]+|script.ttf|serif.ttf/g,x=>urls[x.replace(/^\.\.\//,'')])
+make('style.css',sub(read('style.css')),'text/css')
+for(const n of ['projekt/detail.html','projekt/zahrada.html']){
+ const html=sub(read(n)).replace('src="three.min.js"','src="'+urls['projekt/three.min.js']+'"').replace('href="../index.html#','onclick="window.close();return false" href="#')
+ make(n,html,'text/html')
+ if(n.endsWith('zahrada.html'))make(n+'?mini',html.replaceAll('location.search',"'?mini'").replaceAll("'zahrada.html#report'","'"+urls[n]+"#report'"),'text/html')
+}
+let html=read('index.html').replaceAll('href="projekt/','target="_blank" href="projekt/').replace('download href="projekt/Jana-kusovnik.csv','download="Jana-kusovnik.csv" href="projekt/Jana-kusovnik.csv')
+for(const name of Object.keys(urls).sort((a,b)=>b.length-a.length))html=html.replaceAll('"'+name,'"'+urls[name])
+document.open();document.write(html);document.close()
+}catch(e){msg.textContent='Dárek se nepodařilo otevřít. Zkus znovu načíst QR kód v aktuálním prohlížeči.'}
+})()
+</script></html>
